@@ -52,7 +52,6 @@ export class CooldownManager {
   }
 
   private save(): void {
-    api.log(JSON.stringify(Object.fromEntries(this.cooldowns)))
     setPlayerData(this.playerId, "cooldowns", Object.fromEntries(this.cooldowns));
   }
 }

@@ -73,7 +73,6 @@ export function progressChecker(
 ): boolean {
   const context = getAchievementContext(playerId, achievementId);
   if (!context) {
-    api.log("return 1");
     return false
   };
 
