@@ -13,6 +13,7 @@ import type { ISurvivalAccessor } from "../health/SurvivalManager";
 import { CarbonRod, CarbonRodSkillNames } from "./rods/carbonRod";
 import { FrostRod, FrostRodSkillNames } from "./rods/frostRod";
 import type { CooldownManager } from "../../core/managers/CoolTimeManager";
+import { MasterRod, MasterRodSkillNames } from "./rods/masterRod";
 
 export const magicButtonKeyIds = {
   switchMagic: "switchmagic_X",
@@ -213,6 +214,12 @@ export class MagicManager {
       case "Frost Rod":
         magic = new FrostRod(
           id, FrostRodSkillNames.iceAquarium,
+          ...dependencies
+        );
+        break;
+      case "Master Rod": 
+        magic = new MasterRod(
+          id, MasterRodSkillNames.eternalAndUntarnished,
           ...dependencies
         );
         break;
