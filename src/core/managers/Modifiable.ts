@@ -1,4 +1,4 @@
-import { randomString } from "../../utils/randomString";
+import { randomString } from "../../utils/random";
 
 export class Modifiable<T> {
   private modifiers: Map<string, T>;

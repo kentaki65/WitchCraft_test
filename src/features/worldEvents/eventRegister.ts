@@ -1,4 +1,5 @@
-import { randomNumber, randomOnePick, tickToSeconds } from "../../utils/math";
+import { tickToSeconds } from "../../utils/math";
+import { randomNumber, randomOnePick } from "../../utils/random";
 
 export interface IRegistrableEvent {
   minInterval: number;
