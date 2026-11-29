@@ -20,5 +20,7 @@
     "watch": "esbuild src/index.ts --bundle --outfile=dist/index.js --platform=browser --format=esm --target=es2015 --external:@plugins/helpers --charset=utf8 --watch",
     "minify": "esbuild src/index.ts --bundle --outfile=dist/index.js --platform=browser --format=esm --target=es2015 --external:@plugins/helpers --charset=utf8 --minify"
   },
-  "devDependencies": {}
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  }
 }
