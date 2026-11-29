@@ -1,4 +1,3 @@
-
 {
   "compilerOptions": {
     /* JavaScript */
@@ -57,10 +56,6 @@
 
   "files": [
     "node_modules/@bloxd/globals.d.ts",
-    "node_modules/@bloxd/lib.d.ts",
-    "node_modules/@plugins/helpers/chunk.ts",
-    "node_modules/@plugins/helpers/index.ts",
-    "node_modules/@plugins/helpers/random.ts",
-    "node_modules/@plugins/helpers/timers.ts"
+    "node_modules/@bloxd/lib.d.ts"
   ]
 }
