@@ -1,7 +1,7 @@
 import type * as Types from "@bloxd";
 import { PlayerStates } from "../PlayerStates";
 import type { ITickable } from "../SurvivalManager";
-import { createTickInterval } from "../../../utils/loop";
+import { createInterval } from "../../../utils/loop";
 import { normalize } from "../../../utils/math";
 
 export class ThirstSystem implements ITickable {
@@ -16,8 +16,8 @@ export class ThirstSystem implements ITickable {
     this.playerId = playerId;
     this.playerState = playerState;
 
-    this.decreaseThirst = createTickInterval(1200, () => this._decreaseThirst());
-    this.decreaseThirstHot = createTickInterval(100, () => this._decreaseThirstHot());
+    this.decreaseThirst = createInterval(1200, () => this._decreaseThirst());
+    this.decreaseThirstHot = createInterval(100, () => this._decreaseThirstHot());
   }
 
   private _decreaseThirst(){

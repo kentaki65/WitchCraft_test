@@ -2,7 +2,7 @@ import type * as Types from "@bloxd";
 import { PlayerStates } from "../PlayerStates";
 import type { ITickable } from "../SurvivalManager";
 import type { Vec3 } from "../../../core/types";
-import { createTickInterval } from "../../../utils/loop";
+import { createInterval } from "../../../utils/loop";
 import { getDistance } from "../../../utils/math";
 
 type ItemMetadata =
@@ -31,7 +31,7 @@ export class HungerSystem implements ITickable {
     this.playerState = playerState;
     this.prevPos = api.getPosition(playerId);
 
-    this.updateDistance = createTickInterval(2, () => this.checkDistance());
+    this.updateDistance = createInterval(2, () => this.checkDistance());
   }
 
   checkDistance(): void {
