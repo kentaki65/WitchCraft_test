@@ -1,6 +1,6 @@
 import type * as Types from "@bloxd";
 import { setTimeout, setInterval, clearInterval } from "@plugins/helpers";
-import { createTickInterval } from "../../../utils/loop";
+import { createInterval } from "../../../utils/loop";
 import { divideVec, getOffsetPosition, normalize, subtractVec } from "../../../utils/math";
 import { MagicSystem, type RodSettings } from "../magicSystem";
 import { MobListener } from "../../../core/helpers/eventListener";
@@ -21,7 +21,7 @@ export enum FrostRodSkillNames {
 // - 氷塊の降る夜　前方の広い範囲に大きな氷の塊を降らせる　落ちてくる速度はゆっくりだが、威力が大変高い。◯
 
 
-//パッシブとして寒いところでもダメージを受けないなど
+//TODO パッシブとして寒いところでもダメージを受けないなど
 
 export class FrostRod extends MagicSystem<FrostRodSkillNames> {
   protected override itemName: string = "Frost Rod";
@@ -222,7 +222,7 @@ export class FrostRod extends MagicSystem<FrostRodSkillNames> {
   }
 
   private frozenMobs = new Set<Types.MobId>();
-  private onIceAquariumCharging = createTickInterval(10, () => {
+  private onIceAquariumCharging = createInterval(10, () => {
     const { dir, camPos } = api.getPlayerFacingInfo(this.playerId);
 
     const normalizedDir = normalize(dir);
@@ -348,7 +348,7 @@ export class FrostRod extends MagicSystem<FrostRodSkillNames> {
     });
   })
 
-  private onNightOfFallingIceCharging = createTickInterval(10, () => {
+  private onNightOfFallingIceCharging = createInterval(10, () => {
     const { dir, camPos: [cx, cy, cz] } = api.getPlayerFacingInfo(this.playerId);
 
     const vec = normalize(dir);

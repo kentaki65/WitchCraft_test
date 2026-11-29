@@ -6,7 +6,7 @@ export type NormalizedVec3 = Vec3 & {
   readonly [normalizedBrand]: true;
 };
 
-interface Target {
+export interface Target {
   id: string;
   position: Vec3;
 };
@@ -75,57 +75,8 @@ function daysToDate(days: number) {
   };
 }
 
-export const randomNumber = (min: number, max: number): number => {
-  return Math.floor(Math.random() * (max - min + 1)) + min
-}
-
-export const randomUniqueNumber = (min: number, max: number): () => number => {
-  const mentionedNumber: number[] = [];
-
-  return function () {
-    while (true) {
-      const random = Math.floor(Math.random() * (max - min + 1)) + min;
-
-      if (!mentionedNumber.includes(random)) {
-        mentionedNumber.push(random);
-        return random;
-      }
-    }
-  };
-};
-
-export const randomOnePick = <T>(arr: T[]): T | undefined => {
-  return arr[Math.floor(Math.random() * arr.length)];
-}
-
 export const getDistance = (p1: Vec3, p2: Vec3) => Math.hypot(p2[0] - p1[0], p2[1] - p1[1], p2[2] - p1[2]);
 export const getDistance2D = (p1: Vec2, p2: Vec2) => Math.hypot(p2[1] - p1[1], p2[0] - p2[0]);
-
-export const randomPicks = <T>(arr: T[], count: number): T[] => {
-  if (!arr || arr.length === 0) return [];
-  const shuffled = [...arr].sort(() => Math.random() - 0.5);
-  return shuffled.slice(0, count);
-}
-
-export function findNearest(points: string[], target: Vec3): string | undefined {
-  if (points.some(e => !api.checkValid(e))) return undefined;
-
-  const targets: Target[] = points.map(id => ({ id, position: api.getPosition(id) }));
-
-  const nearest = targets.reduce<Target | undefined>((nearest, current) => {
-    if (!nearest) return current;
-
-    const [dx, dy, dz] = subtractVec(current.position, target);
-    const [ndx, ndy, ndz] = subtractVec(nearest.position, target);
-
-    const distance = dx * dx + dy * dy + dz * dz;
-    const nearestDistance = ndx * ndx + ndy * ndy + ndz * ndz;
-
-    return distance < nearestDistance ? current : nearest;
-  }, undefined);
-
-  return nearest?.id;
-}
 
 export function subtractVec(a: Vec3, b: Vec3): Vec3 {
   return [

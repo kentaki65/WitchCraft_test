@@ -38,6 +38,10 @@ export interface WorldData {
 
 export type CoolDown = Record<string, number>;
 
+export interface MagicInfo {
+  maxMagicAmount: number;
+}
+
 export interface PlayerData {
   deadPlayer: DeadPlayer;
   playerLevel: number;
@@ -45,7 +49,8 @@ export interface PlayerData {
   reachedBiomes: ReachedBiomes;
   achievement: AchievementSlot;
   language: Lang;
-  cooldowns: CoolDown
+  cooldowns: CoolDown,
+  magicInfo: MagicInfo
 }
 
 export interface DeadPlayer {

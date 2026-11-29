@@ -3,7 +3,7 @@ import { PlayerStates } from "../PlayerStates";
 import type { ITickable } from "../SurvivalManager";
 import { setTimeout } from "@plugins/helpers"
 import type { Biome } from "../../../core/worldgen/types";
-import { createTickInterval } from "../../../utils/loop";
+import { createInterval } from "../../../utils/loop";
 import { world } from "../../../core/helpers/worldGenerator";
 import { Modifiable } from "../../../core/managers/Modifiable";
 
@@ -47,8 +47,8 @@ export class TemperatureSystem implements ITickable {
     this.playerId = playerId;
     this.playerState = playerState;
 
-    this.updateTemperature = createTickInterval(6, () => this._updateTemperature());
-    this.updateTemperatureTint = createTickInterval(10, () => this._updateTemperatureTint());
+    this.updateTemperature = createInterval(6, () => this._updateTemperature());
+    this.updateTemperatureTint = createInterval(10, () => this._updateTemperatureTint());
   }
 
   public addModifier(modifier: TemperatureModifier): string {

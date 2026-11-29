@@ -1,14 +1,14 @@
-export function createTickInterval(
+export function createInterval<T = void>(
   interval: number,
-  callback: () => void
-): () => void {
+  callback: (event: T) => void
+): (event: T) => void {
   let tickCount = 0;
 
-  return () => {
+  return (event: T) => {
     tickCount++;
 
     if (tickCount % interval === 0) {
-      callback();
+      callback(event);
     }
   };
 }

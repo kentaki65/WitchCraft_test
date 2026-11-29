@@ -6,7 +6,7 @@ import { DataManager } from "../core/managers/DataManager";
 import { world } from "../core/helpers/worldGenerator";
 import type { Vec2 } from "../core/types";
 import { getPlayerData } from "../core/helpers/dbHelper";
-import { createTickInterval } from "../utils/loop";
+import { createInterval } from "../utils/loop";
 import { getDistance2D } from "../utils/math";
 import type { SurvivalManager } from "./health/SurvivalManager";
 import { biomeNameMap } from "../core/constance";
@@ -39,7 +39,7 @@ export class RightTextManager {
       api.setClientOption(this.playerId, "RightInfoText", this._serialize())
     })
 
-    this.onTick = createTickInterval(20, () => {
+    this.onTick = createInterval(20, () => {
       const [x, y, z] = api.getPosition(this.playerId);
 
       const biome = world.getBiome(x, z);

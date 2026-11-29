@@ -1,4 +1,4 @@
-import { randomUniqueNumber } from "../../../utils/math";
+import { randomUniqueNumber } from "../../../utils/random";
 import { Dungeon } from "../Dungeon";
 
 export class DungeonEntrance extends Dungeon {

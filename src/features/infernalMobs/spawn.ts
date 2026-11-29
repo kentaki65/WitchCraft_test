@@ -1,4 +1,5 @@
-import { randomNumber, randomPicks } from "../../utils/math";
+import { randomPicks } from "../../utils/random";
+import { randomNumber } from "../../utils/random";
 import { mobDatas, baseSettings } from "./data";
 import type * as Types from "@bloxd";
 

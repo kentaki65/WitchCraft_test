@@ -62,6 +62,7 @@ export abstract class MagicSystem<
   protected charging = false;
   protected chargeStart = 0;
   protected cooldown = 0;
+  protected maxChargeTime = 5000;
   protected currentMode: TSkill;
 
   protected keyManager: CustomButtonManager;
@@ -571,18 +572,18 @@ export abstract class MagicSystem<
       { str: `\n`.repeat(3) }
     ], 0, 100)
 
-    if (chargeTime > 5000) {
+    if (chargeTime > this.maxChargeTime) {
       this.castSpell(this.currentMode, chargeTime);
 
       this.chargeStart = api.now();
-      api.initiateMiddleScreenBar(this.playerId, 5000, true, 0)
+      api.initiateMiddleScreenBar(this.playerId, this.maxChargeTime, true, 0)
       api.setClientOption(this.playerId, `runningSpeed`, 2);
       api.setClientOption(this.playerId, `walkingSpeed`, 2);
     }
   }
 
   //Hooks
-  protected onChargeStart(): void { }
+  protected onChargeStart(): void {}
   protected onChargeTick(chargeTime: number): void {}
 
   protected abstract castSpell(mode: TSkill, chargeTime: number): void;

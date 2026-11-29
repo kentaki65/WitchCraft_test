@@ -121,10 +121,8 @@ export class DungeonGenerator {
       ];
       loadChunk(...worldPos).then(() => {
         const block = api.getBlock(worldPos);
-        api.log(block);
 
         if (block !== "Chest") {
-          api.log(worldPos);
           api.setBlock(worldPos, "Chest")
         }
 

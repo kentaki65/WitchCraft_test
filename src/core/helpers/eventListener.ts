@@ -1,5 +1,4 @@
 import type { 
-  LifeformId, 
   ShopCategoryKey, 
   ShopItemKey, 
   BoughtShopItem, 
@@ -17,7 +16,8 @@ import type {
   ClientOption,
   LoadedChunk,
   QTERequestId,
-  UiRequestId
+  UiRequestId,
+  EntityId
 } from "@bloxd";
 
 type RecipeInfo = unknown;
@@ -34,13 +34,8 @@ interface BlockPos {
   z: number;
 }
 
-/** フックが返せる値 (undefined は「何も返さない」扱い) */
 type HookResult = string | number | boolean | number[] | object | null | undefined | void;
 type HookFn = (...args: any[]) => HookResult;
-
-/* ------------------------------------------------------------------ */
-/* MixinLoader                                                         */
-/* ------------------------------------------------------------------ */
 
 type MixinCallback = (this: unknown, ...args: any[]) => unknown;
 
@@ -51,20 +46,16 @@ function __mixinRegister(name: string, callback: MixinCallback): void {
 
   let callbacks = mixinCallbacks.get(name);
 
-  // この名前の初回登録時のみ、グローバルにラッパーを仕込む
   if (!callbacks) {
     const list: MixinCallback[] = [];
     callbacks = list;
     mixinCallbacks.set(name, list);
 
-    // すでに同名のグローバル関数があれば、最初のコールバックとして取り込む
     const existing = (globalThis as Record<string, unknown>)[name];
     if (typeof existing === "function") {
       list.push(existing as MixinCallback);
     }
 
-    // 登録された全コールバックを順に呼ぶラッパー。
-    // undefined 以外を返した最後のコールバックの値が戻り値になる。
     const wrapper = function (this: unknown, ...args: unknown[]): unknown {
       let result: unknown;
       for (const cb of list) {
@@ -84,7 +75,6 @@ function __mixinRegister(name: string, callback: MixinCallback): void {
       enumerable: true,
       get: () => wrapper,
       set(next: unknown) {
-        // 後から代入された関数はコールバックとして追加する
         if (next !== wrapper && typeof next === "function") {
           list.push(next as MixinCallback);
         }
@@ -218,46 +208,41 @@ export const EVENT_NAMES = Object.freeze({
 
 export type EventName = (typeof EVENT_NAMES)[keyof typeof EVENT_NAMES];
 
-/* ------------------------------------------------------------------ */
-/* イベントデータの型                                                  */
-/* ------------------------------------------------------------------ */
-
 interface PlayerIdData {
-  playerId: LifeformId;
+  playerId: EntityId;
 }
 
 interface DamageDataBase {
   damageDealt: number;
   withItem: string;
   preventDamage: boolean;
-  /** リスナーが書き換えるとダメージ量を変更できる */
   damage: number;
 }
 
 export interface PlayerDamagePlayerData extends DamageDataBase {
-  attackingPlayer: LifeformId;
-  damagedPlayer: LifeformId;
+  attackingPlayer: EntityId;
+  damagedPlayer: EntityId;
   bodyPartHit: string;
   damagerDbId: string;
   damageInfo: DamageInfo;
 }
 
 export interface PlayerDamageMobData extends DamageDataBase {
-  playerId: LifeformId;
-  mobId: LifeformId;
+  playerId: EntityId;
+  mobId: EntityId;
   damagerDbId: string;
   damageInfo: DamageInfo;
 }
 
 export interface MobDamagePlayerData extends DamageDataBase {
-  attackingMob: LifeformId;
-  damagedPlayer: LifeformId;
+  attackingMob: EntityId;
+  damagedPlayer: EntityId;
   damageInfo: DamageInfo;
 }
 
 export interface MobDamageMobData extends DamageDataBase {
-  attackingMob: LifeformId;
-  damagedMob: LifeformId;
+  attackingMob: EntityId;
+  damagedMob: EntityId;
   damageInfo: DamageInfo;
 }
 
@@ -267,37 +252,37 @@ interface KillDataBase {
 }
 
 export interface PlayerKillPlayerData extends KillDataBase {
-  attackingPlayer: LifeformId;
-  killedPlayer: LifeformId;
+  attackingPlayer: EntityId;
+  killedPlayer: EntityId;
   keepInventory: boolean;
 }
 
 export interface MobKillPlayerData extends KillDataBase {
-  attackingMob: LifeformId;
-  killedPlayer: LifeformId;
+  attackingMob: EntityId;
+  killedPlayer: EntityId;
   keepInventory: boolean;
 }
 
 export interface PlayerKillMobData extends KillDataBase {
-  playerId: LifeformId;
-  mobId: LifeformId;
+  playerId: EntityId;
+  mobId: EntityId;
   preventDrop: boolean;
 }
 
 export interface MobKillMobData extends KillDataBase {
-  attackingMob: LifeformId;
-  killedMob: LifeformId;
+  attackingMob: EntityId;
+  killedMob: EntityId;
   preventDrop: boolean;
 }
 
 export interface AttemptKillData {
-  killedPlayer: LifeformId;
-  attackingLifeform: LifeformId;
+  killedPlayer: EntityId;
+  attackingLifeform: EntityId;
   preventDeath: boolean;
 }
 
 export interface AttemptDespawnData {
-  mobId: LifeformId;
+  mobId: EntityId;
   preventDespawn: boolean;
 }
 
@@ -322,19 +307,19 @@ export interface ClickData extends PlayerIdData {
   y: number;
   z: number;
   block: string;
-  targetEId: LifeformId | null;
+  targetEId: EntityId | null;
 }
 
 export interface PotionEffectData {
-  initiatorId: LifeformId;
-  targetEId: LifeformId;
+  initiatorId: EntityId;
+  targetEId: EntityId;
   effectName: string;
   preventEffect: boolean;
 }
 
 export interface ThrowableData extends PlayerIdData {
   throwableName: string;
-  thrownLifeformId: LifeformId;
+  thrownEntityId: EntityId;
 }
 
 export interface CommandData extends PlayerIdData {
@@ -385,7 +370,6 @@ export interface DropData extends PlayerIdData {
 }
 
 export interface GameEventMap {
-  // 攻撃 / ダメージ
   playerAttackedPlayer: PlayerDamagePlayerData;
   playerWasDamagedByPlayer: PlayerDamagePlayerData;
   playerAttackedMob: PlayerDamageMobData;
@@ -395,7 +379,6 @@ export interface GameEventMap {
   mobAttackedMob: MobDamageMobData;
   mobWasDamagedByMob: MobDamageMobData;
 
-  // キル / 死亡
   playerKilledPlayer: PlayerKillPlayerData;
   playerWasKilledByPlayer: PlayerKillPlayerData;
   mobKilledPlayer: MobKillPlayerData;
@@ -405,20 +388,17 @@ export interface GameEventMap {
   mobKilledMob: MobKillMobData;
   mobWasKilledByMob: MobKillMobData;
 
-  // キル/死亡の直前
   playerAttemptToKillPlayer: AttemptKillData;
   playerAttemptToBeKilledByPlayer: AttemptKillData;
   mobAttemptToKillPlayer: AttemptKillData;
   playerAttemptToBeKilledByMob: AttemptKillData;
 
-  // Mob
   mobAttemptToDespawn: AttemptDespawnData;
 
-  // プレイヤーの行動
   playerSentChatMessage: ChatData;
   playerRanCommand: CommandData;
   playerDroppedItem: DropData;
-  playerPickedUpItem: PlayerIdData & { itemName: string; itemAmount: number; itemLifeformId: LifeformId };
+  playerPickedUpItem: PlayerIdData & { itemName: string; itemAmount: number; itemEntityId: EntityId };
   playerAttemptedToCraftItem: CraftData;
   playerClicked: ClickData;
   playerReleasedClick: ClickData;
@@ -495,12 +475,12 @@ export interface GameEventMap {
     preventChange: boolean;
   };
   playerAttemptedAltAction: PlayerIdData &
-    BlockPos & { block: BlockName; targetEId: LifeformId | null; preventAction: boolean };
-  playerPerformedAltAction: PlayerIdData & BlockPos & { block: BlockName; targetEId: LifeformId | null };
+    BlockPos & { block: BlockName; targetEId: EntityId | null; preventAction: boolean };
+  playerPerformedAltAction: PlayerIdData & BlockPos & { block: BlockName; targetEId: EntityId | null };
   playerClientOptionUpdated: PlayerIdData & { option: ClientOption; value: unknown };
   /** playerId ではなく initiatorEId (操作したプレイヤーのID) を持つ。x/y/z は Moonstone Chest のとき null */
   playerUpdatedChest: {
-    initiatorEId: LifeformId;
+    initiatorEId: EntityId;
     isMoonstoneChest: boolean;
     x: number | null;
     y: number | null;
@@ -516,9 +496,9 @@ export interface GameEventMap {
   playerAttemptedToSpawnVehicle: PlayerIdData &
     BlockPos & { vehicleType: MeshEntityVehicleType; preventSpawn: boolean };
   playerSpawnedVehicle: PlayerIdData &
-    BlockPos & { vehicleEId: LifeformId; vehicleType: MeshEntityVehicleType };
-  playerDamagedMeshEntity: PlayerIdData & { damagedId: LifeformId; damageDealt: number; withItem: string };
-  playerBrokeMeshEntity: PlayerIdData & { LifeformId: LifeformId };
+    BlockPos & { vehicleEId: EntityId; vehicleType: MeshEntityVehicleType };
+  playerDamagedMeshEntity: PlayerIdData & { damagedId: EntityId; damageDealt: number; withItem: string };
+  playerBrokeMeshEntity: PlayerIdData & { entityId: EntityId };
   playerUsedTouchscreenActionButton: PlayerIdData & { touchDown: boolean };
   playerRequestedChunk: PlayerIdData & {
     chunkX: number;
@@ -530,7 +510,6 @@ export interface GameEventMap {
     BlockPos & {
       rodName: string;
       preventFish: boolean;
-      /** 設定すると釣りの内容 (魚の種類、待ち時間、QTE) を上書きできる */
       fishingOptions: FishingAttemptOptions | null;
     };
   playerSucceededFishCatch: PlayerIdData &
@@ -542,19 +521,16 @@ export interface GameEventMap {
     };
   playerFailedFishCatch: PlayerIdData & BlockPos & { rodName: string; caughtItemName: ItemName };
   playerPlayedEmote: PlayerIdData & { emoteId: string };
-  playerEnteredVehicle: PlayerIdData & { vehicleType: MeshEntityVehicleType; vehicleEId: LifeformId };
-  playerExitedVehicle: PlayerIdData & { vehicleType: MeshEntityVehicleType; vehicleEId: LifeformId };
+  playerEnteredVehicle: PlayerIdData & { vehicleType: MeshEntityVehicleType; vehicleEId: EntityId };
+  playerExitedVehicle: PlayerIdData & { vehicleType: MeshEntityVehicleType; vehicleEId: EntityId };
   playerRespondedToUiRequest: PlayerIdData & { id: UiRequestId; response: boolean };
   playerClaimedTask: PlayerIdData & { taskId: unknown; isPromoTask: unknown; claimedRewards: unknown };
 
-  // Mob
   mobSettingUpdated: { mobId: MobId; setting: MobSetting; value: unknown };
   mobDespawned: { mobId: MobId };
 
-  // ワールド / ロビー全体
   worldTicked: { ms: number };
   lobbyClosing: { serverIsShuttingDown: boolean };
-  /** PlayerListener はこのイベントの前に自動で作成される */
   playerJoinedLobby: PlayerIdData & { fromGameReset: boolean; player: PlayerListener };
   periodicSaveRequested: Record<string, never>;
   chunkLoaded: { chunkId: string; chunk: LoadedChunk; wasPersistedChunk: boolean };
@@ -582,24 +558,80 @@ export interface GameEventMap {
     playSoundOnSpawn: boolean;
   };
   worldAttemptedToSpawnVehicle: BlockPos & { vehicleType: MeshEntityVehicleType; preventSpawn: boolean };
-  worldSpawnedVehicle: BlockPos & { vehicleEId: LifeformId; vehicleType: MeshEntityVehicleType };
-  vehicleDespawned: { vehicleEId: LifeformId; vehicleType: MeshEntityVehicleType };
-  entityDeleted: { eId: LifeformId; entityType: EntityType };
-  entitiesCollided: { eId: LifeformId; otherEId: LifeformId };
-  meshEntityCreated: { eId: LifeformId; type: string; initiatorId: LifeformId | null };
-  itemDropCreated: BlockPos & { itemEId: LifeformId; itemName: string; itemAmount: number };
+  worldSpawnedVehicle: BlockPos & { vehicleEId: EntityId; vehicleType: MeshEntityVehicleType };
+  vehicleDespawned: { vehicleEId: EntityId; vehicleType: MeshEntityVehicleType };
+  entityDeleted: { eId: EntityId; entityType: EntityType };
+  entitiesCollided: { eId: EntityId; otherEId: EntityId };
+  meshEntityCreated: { eId: EntityId; type: string; initiatorId: EntityId | null };
+  itemDropCreated: BlockPos & { itemEId: EntityId; itemName: string; itemAmount: number };
+}
+
+export class EventAbortSignal {
+  private _aborted = false;
+  private _reason: unknown = undefined;
+  private _callbacks: Array<(reason: unknown) => void> = [];
+
+  get aborted(): boolean {
+    return this._aborted;
+  }
+
+  get reason(): unknown {
+    return this._reason;
+  }
+
+  throwIfAborted(): void {
+    if (this._aborted) throw this._reason;
+  }
+
+  onAbort(callback: (reason: unknown) => void): () => void {
+    if (this._aborted) {
+      callback(this._reason);
+      return () => {};
+    }
+    this._callbacks.push(callback);
+    return () => {
+      const idx = this._callbacks.indexOf(callback);
+      if (idx !== -1) this._callbacks.splice(idx, 1);
+    };
+  }
+
+  /** @internal EventAbortController からのみ呼ぶ */
+  _abort(reason: unknown): void {
+    if (this._aborted) return;
+    this._aborted = true;
+    this._reason = reason;
+    const callbacks = this._callbacks;
+    this._callbacks = [];
+    for (const cb of callbacks) {
+      try {
+        cb(reason);
+      } catch (error) {
+        const e = error as Error;
+        api.log(`[EventAbortSignal/ERROR] abort callback failed: ${e.message}`, e.stack);
+      }
+    }
+  }
+}
+
+export class AbortController {
+  readonly signal = new EventAbortSignal();
+
+  abort(reason: unknown = new Error("aborted")): void {
+    this.signal._abort(reason);
+  }
 }
 
 export interface ListenerOptions {
   once?: boolean;
-  /** 大きいほど先に実行される */
   priority?: number;
+  signal?: EventAbortSignal;
 }
 
 interface ListenerEntry<T> {
   callback: (e: T) => void;
   once: boolean;
   priority: number;
+  detachSignal?: () => void;
 }
 
 export class EventTarget<M extends { [K in keyof M]: unknown } = GameEventMap> {
@@ -610,30 +642,32 @@ export class EventTarget<M extends { [K in keyof M]: unknown } = GameEventMap> {
     callback: (e: M[K]) => void,
     options: ListenerOptions = {},
   ): void {
-    const list = (this._listeners[type] ??= []);
-    list.push({
+    const { signal } = options;
+    if (signal?.aborted) return;
+
+    const entry: ListenerEntry<M[K]> = {
       callback,
       once: !!options.once,
       priority: options.priority ?? 0,
-    });
+    };
+
+    const list = (this._listeners[type] ??= []);
+    list.push(entry);
     list.sort((a, b) => b.priority - a.priority);
+
+    if (signal) {
+      entry.detachSignal = signal.onAbort(() => this._removeEntry(type, entry));
+    }
   }
 
   dispatchEvent<K extends keyof M>(type: K, e: M[K]): void {
     const list = this._listeners[type];
     if (!list) return;
 
-    // once のリスナーは「実行前」に外す。実行後に外すと、コールバック内の処理が
-    // 同じイベントを再度発火させたとき (例: リスナー内で attemptApplyDamage →
-    // 同じ mobWasDamagedByPlayer) に自分自身が再実行され、無限再帰になる。
-    // また、実行中の add/remove の影響を受けないようコピーを走査する。
-    for (const listener of [...list]) {
-      if (listener.once) {
-        const idx = list.indexOf(listener);
-        if (idx === -1) continue; // 実行中に他のリスナーが外した
-        list.splice(idx, 1);
-      }
-      listener.callback(e);
+    for (const entry of [...list]) {
+      if (!list.includes(entry)) continue;
+      if (entry.once) this._removeEntry(type, entry);
+      entry.callback(e);
     }
   }
 
@@ -641,14 +675,23 @@ export class EventTarget<M extends { [K in keyof M]: unknown } = GameEventMap> {
     const list = this._listeners[type];
     if (!list) return;
 
-    const idx = list.findIndex((v) => v.callback === callback);
-    if (idx !== -1) {
-      list.splice(idx, 1);
-    }
+    const entry = list.find((v) => v.callback === callback);
+    if (entry) this._removeEntry(type, entry);
+  }
+
+  private _removeEntry<K extends keyof M>(type: K, entry: ListenerEntry<M[K]>): void {
+    const list = this._listeners[type];
+    if (!list) return;
+
+    const idx = list.indexOf(entry);
+    if (idx === -1) return;
+    list.splice(idx, 1);
+    entry.detachSignal?.();
   }
 }
+
 export class MobListener extends EventTarget<GameEventMap> {
-  constructor(public readonly id: LifeformId) {
+  constructor(public readonly id: EntityId) {
     super();
     mobMap.set(this.id, this);
   }
@@ -659,7 +702,7 @@ export class MobListener extends EventTarget<GameEventMap> {
 }
 
 export class PlayerListener extends EventTarget<GameEventMap> {
-  constructor(public readonly id: LifeformId) {
+  constructor(public readonly id: EntityId) {
     super();
     playerMap.set(this.id, this);
   }
@@ -669,30 +712,24 @@ export class PlayerListener extends EventTarget<GameEventMap> {
   }
 }
 
-const mobMap = new Map<LifeformId, MobListener>();
-const playerMap = new Map<LifeformId, PlayerListener>();
+const mobMap = new Map<EntityId, MobListener>();
+const playerMap = new Map<EntityId, PlayerListener>();
 
+/**
+ * 特定のプレイヤー/Mobに属さないイベント (tick, ワールドのブロック変更, プレイヤー参加など) の届け先。
+ * 例: gameEvents.addEventListener("worldTicked", (e) => { ... });
+ */
 export const gameEvents = new EventTarget<GameEventMap>();
 
 const exclusion = new Set<string>([]);
 
 interface EventHookDef {
-  /** グローバルに登録するフック名 */
   handler: string;
   event: EventName;
-  /**
-   * イベントの届け先。省略時は "player"。
-   *  - "player": 第1引数のIDのプレイヤー
-   *  - "mob": 第1引数のIDのMob
-   *  - "global": gameEvents
-   */
   target?: "player" | "mob" | "global";
-  /** フック引数の名前 (イベントデータのキーになる) */
   args: readonly string[];
-  /** イベントデータに追加するデフォルト値 */
   defaults?: Record<string, unknown>;
   extra?: (listener: PlayerListener | MobListener | undefined) => void;
-  /** undefined 以外を返すとそれがフックの戻り値になる */
   returnIf?: (data: any) => HookResult;
 }
 
@@ -716,7 +753,7 @@ const eventHooks: readonly EventHookDef[] = [
   {
     handler: "onPlayerPickedUpItem",
     event: EVENT_NAMES.PLAYER_PICKED_UP_ITEM,
-    args: ["playerId", "itemName", "itemAmount", "itemLifeformId"],
+    args: ["playerId", "itemName", "itemAmount", "itemEntityId"],
   },
   {
     handler: "onPlayerSelectInventorySlot",
@@ -748,12 +785,12 @@ const eventHooks: readonly EventHookDef[] = [
   {
     handler: "onPlayerUsedThrowable",
     event: EVENT_NAMES.PLAYER_USED_THROWABLE,
-    args: ["playerId", "throwableName", "thrownLifeformId"],
+    args: ["playerId", "throwableName", "thrownEntityId"],
   },
   {
     handler: "onPlayerThrowableHitTerrain",
     event: EVENT_NAMES.PLAYER_THROWABLE_HIT_TERRAIN,
-    args: ["playerId", "throwableName", "thrownLifeformId"],
+    args: ["playerId", "throwableName", "thrownEntityId"],
   },
   {
     handler: "onPlayerStartChargingItem",
@@ -960,7 +997,7 @@ const eventHooks: readonly EventHookDef[] = [
   {
     handler: "onPlayerBreakMeshEntity",
     event: EVENT_NAMES.PLAYER_BROKE_MESH_ENTITY,
-    args: ["playerId", "LifeformId"],
+    args: ["playerId", "entityId"],
   },
   {
     handler: "onTouchscreenActionButton",
@@ -1142,9 +1179,9 @@ const tableHooks: Record<string, HookFn> = Object.fromEntries(
     const hook: HookFn = (...rawArgs: unknown[]) => {
       const listener =
         target === "player"
-          ? playerMap.get(rawArgs[0] as LifeformId)
+          ? playerMap.get(rawArgs[0] as EntityId)
           : target === "mob"
-            ? mobMap.get(rawArgs[0] as LifeformId)
+            ? mobMap.get(rawArgs[0] as EntityId)
             : undefined;
       const data = {
         ...Object.fromEntries(args.map((key, i) => [key, rawArgs[i]])),
@@ -1162,17 +1199,15 @@ const tableHooks: Record<string, HookFn> = Object.fromEntries(
         const result = returnIf(data);
         if (result !== undefined) return result;
       }
+
+      return;
     };
     return [handler, hook];
   }),
 );
 
-/* ------------------------------------------------------------------ */
-/* 個別フック                                                          */
-/* ------------------------------------------------------------------ */
-
 const register: Record<string, HookFn> = {
-  onWorldAttemptDespawnMob: (mobId: LifeformId) => {
+  onWorldAttemptDespawnMob: (mobId: EntityId) => {
     const target = mobMap.get(mobId);
     const data: AttemptDespawnData = { mobId, preventDespawn: false };
 
@@ -1181,12 +1216,14 @@ const register: Record<string, HookFn> = {
     if (data.preventDespawn) {
       return "preventDespawn";
     }
+
+    return;
   },
 
   // プレイヤー → プレイヤー
   onPlayerDamagingOtherPlayer: (
-    attackingPlayer: LifeformId,
-    damagedPlayer: LifeformId,
+    attackingPlayer: EntityId,
+    damagedPlayer: EntityId,
     damageDealt: number,
     withItem: string,
     bodyPartHit: string,
@@ -1218,12 +1255,14 @@ const register: Record<string, HookFn> = {
     if (data.damage !== damageDealt) {
       return data.damage;
     }
+
+    return;
   },
 
   // プレイヤー → モブ
   onPlayerDamagingMob: (
-    playerId: LifeformId,
-    mobId: LifeformId,
+    playerId: EntityId,
+    mobId: EntityId,
     damageDealt: number,
     withItem: string,
     damagerDbId: string,
@@ -1253,12 +1292,11 @@ const register: Record<string, HookFn> = {
     if (data.damage !== damageDealt) {
       return data.damage;
     }
+
+    return;
   },
 
-  // 攻撃者はプレイヤーかモブ。PlayerListener 登録済みならプレイヤー、それ以外はモブ扱い。
-  // (MobListener が未登録のモブでも、倒される側のイベントは必ず発火する)
-  onAttemptKillPlayer: (killedPlayer: LifeformId, attackingLifeform?: LifeformId) => {
-    // 攻撃者なし (落下・虚空など) は対象外
+  onAttemptKillPlayer: (killedPlayer: EntityId, attackingLifeform?: EntityId) => {
     if (attackingLifeform === undefined) return;
 
     const victim = playerMap.get(killedPlayer);
@@ -1276,11 +1314,13 @@ const register: Record<string, HookFn> = {
     if (data.preventDeath) {
       return "preventDeath";
     }
+
+    return;
   },
 
   onPlayerKilledOtherPlayer: (
-    attackingPlayer: LifeformId,
-    killedPlayer: LifeformId,
+    attackingPlayer: EntityId,
+    killedPlayer: EntityId,
     damageDealt: number,
     withItem: string,
   ) => {
@@ -1300,11 +1340,13 @@ const register: Record<string, HookFn> = {
     if (data.keepInventory) {
       return "keepInventory";
     }
+
+    return;
   },
 
   onMobKilledPlayer: (
-    attackingMob: LifeformId,
-    killedPlayer: LifeformId,
+    attackingMob: EntityId,
+    killedPlayer: EntityId,
     damageDealt: number,
     withItem: string,
   ) => {
@@ -1325,11 +1367,13 @@ const register: Record<string, HookFn> = {
     if (data.keepInventory) {
       return "keepInventory";
     }
+
+    return;
   },
 
   onPlayerKilledMob: (
-    playerId: LifeformId,
-    mobId: LifeformId,
+    playerId: EntityId,
+    mobId: EntityId,
     damageDealt: number,
     withItem: string,
   ) => {
@@ -1343,11 +1387,13 @@ const register: Record<string, HookFn> = {
     if (data.preventDrop) {
       return "preventDrop";
     }
+
+    return;
   },
 
   onMobKilledOtherMob: (
-    attackingMob: LifeformId,
-    killedMob: LifeformId,
+    attackingMob: EntityId,
+    killedMob: EntityId,
     damageDealt: number,
     withItem: string,
   ) => {
@@ -1361,10 +1407,12 @@ const register: Record<string, HookFn> = {
     if (data.preventDrop) {
       return "preventDrop";
     }
+
+    return;
   },
 
   onPlayerChangeBlock: (
-    playerId: LifeformId,
+    playerId: EntityId,
     x: number,
     y: number,
     z: number,
@@ -1406,12 +1454,14 @@ const register: Record<string, HookFn> = {
     if (data.droppedItemPosition && Array.isArray(data.droppedItemPosition)) {
       return data.droppedItemPosition;
     }
+
+    return;
   },
 
   // モブ → プレイヤー
   onMobDamagingPlayer: (
-    attackingMob: LifeformId,
-    damagedPlayer: LifeformId,
+    attackingMob: EntityId,
+    damagedPlayer: EntityId,
     damageDealt: number,
     withItem: string,
     damageInfo: DamageInfo,
@@ -1439,12 +1489,14 @@ const register: Record<string, HookFn> = {
     if (data.damage !== damageDealt) {
       return data.damage;
     }
+
+    return;
   },
 
   // モブ → モブ
   onMobDamagingOtherMob: (
-    attackingMob: LifeformId,
-    damagedMob: LifeformId,
+    attackingMob: EntityId,
+    damagedMob: EntityId,
     damageDealt: number,
     withItem: string,
     damageInfo: DamageInfo,
@@ -1472,10 +1524,11 @@ const register: Record<string, HookFn> = {
     if (data.damage !== damageDealt) {
       return data.damage;
     }
+
+    return;
   },
 
-  // プレイヤー参加時は PlayerListener を自動作成し、gameEvents に通知する
-  onPlayerJoin: (playerId: LifeformId, fromGameReset: boolean) => {
+  onPlayerJoin: (playerId: EntityId, fromGameReset: boolean) => {
     const player = playerMap.get(playerId) ?? new PlayerListener(playerId);
     gameEvents.dispatchEvent(EVENT_NAMES.PLAYER_JOINED_LOBBY, { playerId, fromGameReset, player });
   },
@@ -1486,3 +1539,13 @@ const register: Record<string, HookFn> = {
 export const handlers: Record<string, HookFn> = Object.fromEntries(
   Object.entries(register).filter(([name]) => !exclusion.has(name)),
 );
+
+// export function installMixinHooks(): void {
+//   for (const [name, callback] of Object.entries(handlers)) {
+//     try {
+//       __mixinRegister(name, (...args: unknown[]) => callback(...args));
+//     } catch (error) {
+//       api.log(`[events] failed to register ${name}: ${(error as Error).message}`);
+//     }
+//   }
+// }

@@ -1,4 +1,4 @@
-import { randomOnePick } from "../../utils/math";
+import { randomOnePick } from "../../utils/random";
 import type * as Types from "@bloxd";
 import { setInterval, setTimeout, clearTimeout, type TimeoutId } from "@plugins/helpers";
 

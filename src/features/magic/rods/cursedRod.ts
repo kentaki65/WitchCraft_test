@@ -1,4 +1,5 @@
-import { divideVec, findNearest, subtractVec, dot, normalize, tickToSeconds } from "../../../utils/math";
+import { divideVec, subtractVec, dot, normalize, tickToSeconds } from "../../../utils/math";
+import { findNearest } from "../../../utils/search";
 import { MagicSystem, type PassiveConstructor, type RodSettings } from "../magicSystem";
 import { setInterval, clearInterval, setTimeout, type TimeoutId, clearTimeout } from "@plugins/helpers";
 import type * as Types from "@bloxd";
@@ -170,7 +171,7 @@ export class CursedRod extends MagicSystem<CursedRodSkillNames> {
       fromPos.map(n => n + margin)
     ).filter(n => !hitted.has(n)).filter(n => n !== this.playerId).filter(n => api.getEntityType(n) !== "Item");
 
-    const nearest = findNearest(targets, fromPos);
+    const nearest = findNearest(targets, fromPos)?.id;
     if (!nearest) return;
 
     const nearestPos = api.getPosition(nearest);
@@ -201,7 +202,7 @@ export class CursedRod extends MagicSystem<CursedRodSkillNames> {
       fromPos.map(n => n + 10),
     ).filter(n => n !== this.playerId);
 
-    const firstTarget = findNearest(targets, fromPos);
+    const firstTarget = findNearest(targets, fromPos)?.id;
     if (!firstTarget) return;
 
     const firstTargetPos = api.getPosition(firstTarget);

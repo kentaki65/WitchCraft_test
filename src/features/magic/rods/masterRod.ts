@@ -1,9 +1,74 @@
+import { setTimeout } from "@plugins/helpers";
+import { getPlayerData } from "../../../core/helpers/dbHelper";
+import { AbortController, gameEvents, PlayerListener, type AttemptKillData } from "../../../core/helpers/eventListener";
+import type { Vec2, Vec3 } from "../../../core/types";
+import { createInterval } from "../../../utils/loop";
+import { normalize, spreadVector3D } from "../../../utils/math";
 import { MagicSystem, type PassiveConstructor, type RodSettings } from "../magicSystem";
+import { PassiveEffect } from "../PassiveEffect";
+import { world } from "../../../core/helpers/worldGenerator";
+import { mobTypes } from "../../../core/constance";
 
 export enum MasterRodSkillNames {
   eternalAndUntarnished = "永遠に輝き、曇らない",
   representativeOfTheSun = "太陽の地上における代理人",
   elDorado = "El Dorado",
+}
+
+class Immortality extends PassiveEffect {
+  override onActivate(): void {
+    const onAttemptKill = (e: AttemptKillData) => {
+      if (this.cooldownManager.isOnCooldown("immortality")) return;
+
+      const amount = api.getInventoryItemAmount(this.playerId, "Gold Bar");
+      if (amount <= 100) return;
+
+      //TODO 合わせて魔力も消費させる
+      api.removeItemName(this.playerId, "Gold Bar", 100);
+
+      setTimeout(() => {
+        this.cooldownManager.set("immortality", 900000);
+
+        api.setHealth(e.killedPlayer, api.getClientOption(e.killedPlayer, "maxHealth"));
+      }, 100, e.killedPlayer);
+      e.preventDeath = true;
+    }
+
+    this.subscribe("playerAttemptToBeKilledByMob", e => onAttemptKill(e));
+    this.subscribe("playerAttemptToBeKilledByPlayer", e => onAttemptKill(e));
+  }
+}
+
+class SacredCoinConversion extends PassiveEffect {
+  override onActivate(): void {
+    this.subscribe("playerStoodOnBlock", e => {
+      if (e.blockName.includes("Gold")) {
+        api.applyEffect(this.playerId, "Health Regen", 1000, { inbuiltLevel: 2 });
+        api.applyEffect(this.playerId, "Speed", 1000, { inbuiltLevel: 3 });
+        //TODO 魔力回復量上昇を入れる
+      }
+    })
+  };
+
+  private readonly coinConversionTick = createInterval(120, () => {
+    //TODO 実際の魔力に合わせる
+    const manaPoints = 10;
+    const maxMagicAmount = getPlayerData(this.playerId, "magicInfo");
+    if (maxMagicAmount === undefined) return;
+
+    //四割以下
+    if ((manaPoints / maxMagicAmount.maxMagicAmount) <= 0.25) {
+      const coin = api.getInventoryItemAmount(this.playerId, "Gold Coin");
+      const bar = api.getInventoryItemAmount(this.playerId, "Gold Bar");
+
+      api.removeItemName(this.playerId, coin > bar ? "Gold Coin" : "Gold Bar", 1);
+      //TODO 魔法を回復処理を入れる
+    }
+  });
+
+  public override tick = (): void => {
+    this.coinConversionTick();
+  };
 }
 
 // ### 聖なる意匠の込められた金の杖
@@ -18,8 +83,9 @@ export class MasterRod extends MagicSystem<MasterRodSkillNames> {
   protected override rodSettings: Record<MasterRodSkillNames, RodSettings> = {
     //仮
     [MasterRodSkillNames.eternalAndUntarnished]: {
-      useThirdParsonView: false,
-      canCharge: false
+      useThirdParsonView: true,
+      canCharge: true,
+      minCharge: 1000
     },
     //チャージ中ビーム
     [MasterRodSkillNames.representativeOfTheSun]: {
@@ -42,10 +108,181 @@ export class MasterRod extends MagicSystem<MasterRodSkillNames> {
   ];
 
   protected override passiveClasses: readonly PassiveConstructor[] = [
-
+    Immortality,
+    SacredCoinConversion
   ];
-  
+
   protected override castSpell(mode: MasterRodSkillNames, chargeTime: number): void {
-    
+    switch (mode) {
+      case MasterRodSkillNames.eternalAndUntarnished: {
+        this.castSecondSpell();
+        break;
+      }
+      case MasterRodSkillNames.elDorado: {
+        this.castThirdSpellEnded();
+        break;
+      }
+    }
+  }
+
+  private castSecondSpell() {
+    const { dir, camPos: [x, y, z] } = api.getPlayerFacingInfo(this.playerId);
+
+    const normalizedDir = normalize(dir);
+    if (!normalizedDir) return;
+
+    api.playSound(this.playerId, "bow", 1, 1);
+
+    const count = 5;
+    const multipleDamage = 5;
+    const spreadAngle = Math.PI / 18; // 10度
+
+    for (let i = 0; i < count; i++) {
+      const direction = spreadVector3D(normalizedDir, spreadAngle);
+      const id = api.attemptCreateMeshEntity("BloxdBlock", { blockName: "Gold Bar", size: 0.5 });
+      const throwableId = api.attemptCreateThrowable(this.playerId, "Arrow", [x, y + 1.5, z], direction, 1, multipleDamage);
+      if (!id || !throwableId) continue;
+
+      try { api.addFollowingEntityToPlayer(throwableId, id) } catch (e) { };
+
+      setTimeout(() => api.deleteEntity(id), 5000);
+    }
+  }
+
+  //円がだんだん大きくなっていくイメージ
+  //半径を少しずつ大きくする
+  //円の中か判定する→円の中の座標を取る→ブロック置く
+  //heightsで高さを取る
+
+  //チャージ時間の割合からどれくらい進んだか見る
+  private readonly maxRadius = 10;
+  private heightMapBounds: { min: Vec2, max: Vec2 } | undefined;
+
+  private aroundHeightMaps: Int32Array | undefined;
+  private circlePos: Vec2[] | undefined;
+
+  private makeKey = (x: number, z: number) => `${x},${z}`;
+  private index = (x: number, z: number) => {
+    const bounds = this.heightMapBounds!;
+    const sizeZ = bounds.max[1] - bounds.min[1] + 1;
+
+    return (x - bounds.min[0]) * sizeZ + (z - bounds.min[1]);
+  };
+
+  private placedBlocks = new Map<string, { pos: Vec3, blockId: number }>();
+  private controller = new AbortController();
+
+  private castThirdSpell(chargeTime: number) {
+    if (!this.aroundHeightMaps || !this.circlePos) return;
+
+    const ratio = chargeTime / this.maxChargeTime;
+    const radius = this.maxRadius * ratio;
+
+    const playerPos = api.getPosition(this.playerId);
+
+    for (const [x, z] of this.circlePos) {
+      if (x * x + z * z > radius * radius) continue;
+
+      const worldX = Math.floor(playerPos[0]) + x;
+      const worldZ = Math.floor(playerPos[2]) + z;
+
+      const key = this.makeKey(worldX, worldZ);
+      if (this.placedBlocks.has(key)) continue;
+
+      const height = this.aroundHeightMaps[this.index(worldX, worldZ)];
+      if (height === undefined) continue;
+
+      const pos: Vec3 = [worldX, height, worldZ];
+      const blockId = api.getBlockId(...pos);
+      this.placedBlocks.set(key, { pos, blockId });
+
+      api.setBlock(worldX, height, worldZ, "Block of Gold");
+    }
+  }
+
+  private castThirdSpellEnded() {
+    api.setClientOptionToDefault(this.playerId, "walkingSpeed");
+
+    setTimeout(() => {
+      for (const { pos, blockId } of this.placedBlocks.values()) {
+        api.setBlock(pos, blockId);
+      }
+
+      this.placedBlocks.clear();
+      this.controller.abort();
+    }, 10000)
+  }
+
+  protected override onChargeStart(): void {
+    this.circlePos = [];
+    this.placedBlocks.clear();
+    this.controller = new AbortController();
+
+    const [x, _, z] = api.getPosition(this.playerId);
+    const centerX = Math.floor(x);
+    const centerZ = Math.floor(z);
+
+    this.heightMapBounds = {
+      min: [centerX - this.maxRadius, centerZ - this.maxRadius],
+      max: [centerX + this.maxRadius, centerZ + this.maxRadius],
+    }
+
+    for (let x = -this.maxRadius; x <= this.maxRadius; x++) {
+      for (let z = -this.maxRadius; z <= this.maxRadius; z++) {
+        if (x * x + z * z <= this.maxRadius ** 2) {
+          this.circlePos.push([x, z]);
+        }
+      }
+    }
+
+    world.async.getHeightMap({ min: this.heightMapBounds.min, max: this.heightMapBounds.max }).then((height) => {
+      this.aroundHeightMaps = height;
+    });
+
+    api.setClientOption(this.playerId, "walkingSpeed", 0);
+    const nearMobs = api.getEntitiesInRect(this.heightMapBounds.min, this.heightMapBounds.max);
+
+    //TODO いつか修正します；；
+
+    for (const mob of nearMobs) {
+      const type = api.getEntityType(mob);
+      if (!type) continue;
+      if (type !== "Player" && !mobTypes.has(type)) continue;
+
+      if (type === "Player") {
+        const listener = new PlayerListener(mob);
+        listener.addEventListener("playerStoodOnBlock", createInterval(20, (e) => {
+          if (e.blockName !== "Block of Gold") return;
+
+          api.attemptApplyDamage({
+            eId: this.playerId,
+            hitEId: e.playerId,
+            attemptedDmgAmt: 10,
+            withItem: this.itemName
+          })
+        }), { signal: this.controller.signal })
+      } else {
+        gameEvents.addEventListener("worldTicked", createInterval(20, () => {
+          if (!api.checkValid(mob)) return;
+
+          api.log("hello? this is game events listener");
+          const [x, y, z] = api.getPosition(mob);
+          const standingBlock = api.getBlock(x, y - 1, z);
+
+          if (standingBlock !== "Block of Gold") return;
+
+          api.attemptApplyDamage({
+            eId: this.playerId,
+            hitEId: mob,
+            attemptedDmgAmt: 10,
+            withItem: this.itemName
+          })
+        }), { signal: this.controller.signal });
+      }
+    }
+  }
+
+  protected override onChargeTick(chargeTime: number): void {
+    this.castThirdSpell(chargeTime);
   }
 }
