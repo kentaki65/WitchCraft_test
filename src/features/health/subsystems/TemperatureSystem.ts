@@ -51,17 +51,9 @@ export class TemperatureSystem implements ITickable {
     this.updateTemperatureTint = createInterval(10, () => this._updateTemperatureTint());
   }
 
-  public addModifier(modifier: TemperatureModifier): string {
-    return this.modifiers.addModifier(modifier);
-  }
-
-  public removeModifier(id: string): void {
-    this.modifiers.removeModifier(id);
-  }
-
-  private isIgnoreHeatstroke(): boolean {
-    return [...this.modifiers.getModifiers()].some(n => n.ignoreHeatstroke);
-  }
+  public addModifier = (modifier: TemperatureModifier): string => this.modifiers.addModifier(modifier) 
+  public removeModifier =(id: string): void => this.modifiers.removeModifier(id)
+  private isIgnoreHeatstroke = (): boolean => [...this.modifiers.getModifiers()].some(n => n.ignoreHeatstroke);
 
   private _getMinTemperature(): number | undefined {
     let minTemperature: number | undefined;
