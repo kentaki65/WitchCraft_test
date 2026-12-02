@@ -14,6 +14,12 @@ import { CarbonRod, CarbonRodSkillNames } from "./rods/carbonRod";
 import { FrostRod, FrostRodSkillNames } from "./rods/frostRod";
 import type { CooldownManager } from "../../core/managers/CoolTimeManager";
 import { MasterRod, MasterRodSkillNames } from "./rods/masterRod";
+import { TangleResistantRod, TangleResistantRodSkillNames } from "./rods/tangleResistantRod";
+import { SturdyRod, SturdyRodSkillNames } from "./rods/sturdyRod";
+import { JungleRod, JungleRodSkillNames } from "./rods/jungleRod";
+import { MythicRod, MythicRodSkillNames } from "./rods/mythicRod";
+import { DeepSeaRod, DeepSeaRodSkillNames } from "./rods/deepSeaRod";
+import { LuckyRod, LuckyRodSkillNames } from "./rods/luckyRod";
 
 export const magicButtonKeyIds = {
   switchMagic: "switchmagic_X",
@@ -164,35 +170,30 @@ export class MagicManager {
           ...dependencies
         );
         break;
-
       case "Draugr Rod":
         magic = new DraugrRod(
           id, DraugrRodSkillNames.FrostBurial, 
           ...dependencies
         );
         break;
-
       case "Cursed Rod":
         magic = new CursedRod(
           id, CursedRodSkillNames.WraithChain, 
           ...dependencies
         );
         break;
-
       case "Speed Rod":
         magic = new SpeedRod(
           id, SpeedRodSkillNames.Flashstep, 
           ...dependencies
         );
         break;
-
       case "Black Ice Rod": 
         magic = new BlackIceRod(
           id, BlackIceSkillNames.sacrifice, 
           ...dependencies
         );
         break;
-
       case "Rusty Rod": 
         magic = new RustyRod(
           id, RustyRodSkillNames.magicAbsorption, 
@@ -220,6 +221,42 @@ export class MagicManager {
       case "Master Rod": 
         magic = new MasterRod(
           id, MasterRodSkillNames.eternalAndUntarnished,
+          ...dependencies
+        );
+        break;
+      case "Tangle Resistant Rod":
+        magic = new TangleResistantRod(
+          id, TangleResistantRodSkillNames.airSlash,
+          ...dependencies
+        );
+        break;
+      case "Sturdy Rod": 
+        magic = new SturdyRod(
+          id, SturdyRodSkillNames.crisisAndRest,
+          ...dependencies
+        );
+        break;
+      case "Jungle Rod":
+        magic = new JungleRod(
+          id, JungleRodSkillNames.entanglementToDeath,
+          ...dependencies
+        );
+        break;
+      case "Mythic Rod": 
+        magic = new MythicRod(
+          id, MythicRodSkillNames.divineJudgment,
+          ...dependencies
+        );
+        break;
+      case "Deep Sea Rod": 
+        magic = new DeepSeaRod(
+          id, DeepSeaRodSkillNames.compressedWaterBomb,
+          ...dependencies
+        );
+        break;
+      case "Lucky Rod": 
+        magic = new LuckyRod(
+          id, LuckyRodSkillNames.byMyOwnHand,
           ...dependencies
         );
         break;

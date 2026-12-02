@@ -226,10 +226,10 @@ export class CursedRod extends MagicSystem<CursedRodSkillNames> {
 
     const mobs = this.getMobsInSight(playerPos, dir, 20);
 
-    let intervalId: TimeoutId | null = null;
+    let timeoutId: TimeoutId | null = null;
 
     for (const id of mobs) {
-      if (intervalId) clearTimeout(intervalId)
+      if (timeoutId) clearTimeout(timeoutId)
       this.markedMobs.add(id);
 
       api.broadcastSound("hauntedHorrorImpact", 1, 1, {
@@ -274,7 +274,7 @@ export class CursedRod extends MagicSystem<CursedRodSkillNames> {
         [0, -0.8, -0.5]
       );
 
-      intervalId = setTimeout(() => {
+      timeoutId = setTimeout(() => {
         this.markedMobs.delete(id);
       }, 100000)
     }
