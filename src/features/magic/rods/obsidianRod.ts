@@ -1,5 +1,5 @@
 import { ParticleStudio, type Layer } from "../../../core/helpers/particleHelper";
-import type { Vec3 } from "../../../core/types";
+import type { FontAwesomes, InGameIconName, Vec3 } from "../../../core/types";
 import { normalize, spreadVector3D } from "../../../utils/math";
 import type { ParticleSystemBlendMode } from "@bloxd";
 
@@ -142,6 +142,9 @@ const LAYERS: Layer[] = [
 ]
 
 class FirePassive extends PassiveEffect {
+  protected override passiveName: string = "炎";
+  protected override icon: FontAwesomes | InGameIconName = "Magma Golem Head";
+
   private id: string | undefined;
 
   override onActivate(): void {
@@ -162,6 +165,9 @@ class FirePassive extends PassiveEffect {
 }
 
 class ThermalArmorPassive extends PassiveEffect {
+  protected override passiveName: string = "熱装甲";
+  protected override icon: FontAwesomes | InGameIconName = "Heat Resistance";
+
   override onActivate(): void {
     //パッシブ:熱装甲　被ダメを-20%。武器などで殴られた場合、相手に一定ダメージ与える。
     this.subscribe("playerWasDamagedByMob", (e) => {

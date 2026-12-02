@@ -47,20 +47,20 @@ export class PointGenerator {
 
     this.generating = true;
 
-    const generator = new DungeonGenerator(dungeon);
+    // const generator = new DungeonGenerator(dungeon);
 
-    generator.placeDungeon(regionKey, position)
-      .then(() => {
-        api.log(`Dungeon generated: ${dungeon.id} (${regionKey})`);
-      })
-      .catch((error: unknown) => {
-        api.log(
-          "aiueo", error instanceof Error ? error.message : String(error)
-        );
-      })
-      .then(() => {
-        this.generating = false;
-      });
+    // generator.placeDungeon(regionKey, position)
+    //   .then(() => {
+    //     api.log(`Dungeon generated: ${dungeon.id} (${regionKey})`);
+    //   })
+    //   .catch((error: unknown) => {
+    //     api.log(
+    //       "aiueo", error instanceof Error ? error.message : String(error)
+    //     );
+    //   })
+    //   .then(() => {
+    //     this.generating = false;
+    //   });
   }
 
   private _tryRegenerate(regionKey: string): boolean {

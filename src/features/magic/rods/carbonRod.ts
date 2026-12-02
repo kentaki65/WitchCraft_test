@@ -1,6 +1,6 @@
 import { setTimeout } from "@plugins/helpers";
 import type { AttemptKillData } from "../../../core/helpers/eventListener";
-import type { Vec3 } from "../../../core/types";
+import type { FontAwesomes, InGameIconName, Vec3 } from "../../../core/types";
 import { normalize, subtractVec } from "../../../utils/math";
 import { MagicSystem, type PassiveConstructor, type RodSettings } from "../magicSystem";
 import { PassiveEffect } from "../PassiveEffect";
@@ -12,6 +12,9 @@ export enum CarbonRodSkillNames {
 }
 
 class magicPropagation extends PassiveEffect {
+  protected override passiveName: string = "魔力伝播";
+  protected override icon: FontAwesomes | InGameIconName = "Protection Enchantment";
+
   override onActivate(): void {
     const equipmentsMap = {
       "Helmet": "ヘルメット",
@@ -44,6 +47,9 @@ class magicPropagation extends PassiveEffect {
 }
 
 class ironWill extends PassiveEffect {
+  protected override passiveName: string = "鉄の意志";
+  protected override icon: FontAwesomes | InGameIconName = "Health Regen Enchantment";
+  
   override onActivate(): void {
     const onAttemptKill = (e: AttemptKillData) => {
       if(this.cooldownManager.isOnCooldown("iron_will")) return;

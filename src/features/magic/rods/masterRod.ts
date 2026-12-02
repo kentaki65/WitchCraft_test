@@ -1,9 +1,9 @@
 import { setTimeout } from "@plugins/helpers";
 import { getPlayerData } from "../../../core/helpers/dbHelper";
 import { AbortController, gameEvents, PlayerListener, type AttemptKillData } from "../../../core/helpers/eventListener";
-import type { Vec2, Vec3 } from "../../../core/types";
+import type { FontAwesomes, InGameIconName, Vec2, Vec3 } from "../../../core/types";
 import { createInterval } from "../../../utils/loop";
-import { normalize, spreadVector3D } from "../../../utils/math";
+import { getOffsetPosition, normalize, spreadVector3D } from "../../../utils/math";
 import { MagicSystem, type PassiveConstructor, type RodSettings } from "../magicSystem";
 import { PassiveEffect } from "../PassiveEffect";
 import { world } from "../../../core/helpers/worldGenerator";
@@ -16,6 +16,9 @@ export enum MasterRodSkillNames {
 }
 
 class Immortality extends PassiveEffect {
+  protected override passiveName: string = "不変不朽";
+  protected override icon: FontAwesomes | InGameIconName = "HealthShield";
+
   override onActivate(): void {
     const onAttemptKill = (e: AttemptKillData) => {
       if (this.cooldownManager.isOnCooldown("immortality")) return;
@@ -40,6 +43,9 @@ class Immortality extends PassiveEffect {
 }
 
 class SacredCoinConversion extends PassiveEffect {
+  protected override passiveName: string = "聖銭変換";
+  protected override icon: FontAwesomes | InGameIconName = "Health Regen";
+  
   override onActivate(): void {
     this.subscribe("playerStoodOnBlock", e => {
       if (e.blockName.includes("Gold")) {
@@ -122,7 +128,42 @@ export class MasterRod extends MagicSystem<MasterRodSkillNames> {
         this.castThirdSpellEnded();
         break;
       }
+      case MasterRodSkillNames.representativeOfTheSun: {
+        this.castBeamSpell();
+        break;
+      }
     }
+  }
+
+  private castBeamSpell() {
+    const { dir, camPos: [x, y, z] } = api.getPlayerFacingInfo(this.playerId);
+
+    const normalizedDir = normalize(dir);
+    if (!normalizedDir) return;
+
+    const beamBox = api.attemptCreateMeshEntity("Box", {
+      width: 0.5,
+      height: 10,
+      depth: 0.5,
+      texture: "Block of Gold",
+    });
+    if (!beamBox) return;
+
+    //TODO 視線ベクトルに合わせる
+    const yaw = Math.atan2(normalizedDir[0], normalizedDir[2]);
+    const pitch = Math.atan2(
+      Math.sqrt(normalizedDir[0] ** 2 + normalizedDir[2] ** 2),
+      normalizedDir[1]
+    );
+
+    api.setEntityRotation(beamBox, yaw, 0, -pitch);
+    api.setPosition(beamBox, getOffsetPosition(normalizedDir, [x, y, z], 5));
+
+    setTimeout(() => {
+      try {
+        api.deleteEntity(beamBox);
+      } catch (e) { }
+    }, 500);
   }
 
   private castSecondSpell() {
@@ -173,6 +214,7 @@ export class MasterRod extends MagicSystem<MasterRodSkillNames> {
   private controller = new AbortController();
 
   private castThirdSpell(chargeTime: number) {
+    if (this.currentMode !== MasterRodSkillNames.elDorado) return;
     if (!this.aroundHeightMaps || !this.circlePos) return;
 
     const ratio = chargeTime / this.maxChargeTime;
@@ -201,6 +243,8 @@ export class MasterRod extends MagicSystem<MasterRodSkillNames> {
   }
 
   private castThirdSpellEnded() {
+    if (this.currentMode !== MasterRodSkillNames.elDorado) return;
+
     api.setClientOptionToDefault(this.playerId, "walkingSpeed");
 
     setTimeout(() => {
@@ -214,6 +258,8 @@ export class MasterRod extends MagicSystem<MasterRodSkillNames> {
   }
 
   protected override onChargeStart(): void {
+    if (this.currentMode !== MasterRodSkillNames.elDorado) return;
+
     this.circlePos = [];
     this.placedBlocks.clear();
     this.controller = new AbortController();
@@ -283,6 +329,8 @@ export class MasterRod extends MagicSystem<MasterRodSkillNames> {
   }
 
   protected override onChargeTick(chargeTime: number): void {
+    if (this.currentMode !== MasterRodSkillNames.elDorado) return;
+
     this.castThirdSpell(chargeTime);
   }
 }

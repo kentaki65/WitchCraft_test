@@ -218,7 +218,7 @@ export class FrostRod extends MagicSystem<FrostRodSkillNames> {
 
       prevPos = pos;
       count++;
-    }, 1000, this.playerId);
+    }, 100, this.playerId);
   }
 
   private frozenMobs = new Set<Types.MobId>();

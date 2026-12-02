@@ -2,18 +2,21 @@ import type * as Types from "@bloxd";
 import { PlayerStates, type PlayerState } from "./PlayerStates";
 import { HungerSystem } from "./subsystems/HungerSystem";
 import { TemperatureSystem, type TemperatureModifier } from "./subsystems/TemperatureSystem";
-import { ThirstSystem } from "./subsystems/ThirstSystem";
+import { ThirstSystem, type ThirstModifier } from "./subsystems/ThirstSystem";
 import type { Parameters } from "../../core/types";
 
 export interface ITickable {
   tick: () => void;
 }
 
+export interface Modifier<T> {
+  addModifier(modifier: T): string;
+  removeModifier(id: string): void;
+}
+
 export interface ISurvivalAccessor {
-  temperature: {
-    addModifier(modifier: TemperatureModifier): string;
-    removeModifier(id: string): void;
-  };
+  temperature: Modifier<TemperatureModifier>;
+  thirst: Modifier<ThirstModifier>;
 }
 
 export class SurvivalManager {
@@ -34,7 +37,11 @@ export class SurvivalManager {
     this.accessor = {
       temperature: {
         addModifier: (modifier) => this.temperatureSystem.addModifier(modifier),
-        removeModifier: (id) =>  this.temperatureSystem.removeModifier(id)
+        removeModifier: (id) => this.temperatureSystem.removeModifier(id)
+      },
+      thirst: {
+        addModifier: (modifier) => this.thirstSystem.addModifier(modifier),
+        removeModifier: (id) => this.thirstSystem.removeModifier(id)
       }
     };
   }

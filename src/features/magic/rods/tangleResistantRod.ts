@@ -1,17 +1,20 @@
+import { setTimeout, type TimeoutId } from "@plugins/helpers";
+import type { EntityId } from "@bloxd";
+import { addAttackMesh } from "../../../core/helpers/attackMeshHelper";
+import type { Vec3 } from "../../../core/types";
+import { getOffsetPosition, normalize } from "../../../utils/math";
 import { MagicSystem, type RodSettings } from "../magicSystem";
 
 export enum TangleResistantRodSkillNames {
   shockwave = "衝撃波",
   airSlash = "エア・スラッシュ",
-  downforce = "ダウンフォース",
-  tornado = "トルネード",
+  //downforce = "ダウンフォース",
 }
 
 // ### 最古の杖職人の杖
 // - 衝撃波　全方位に衝撃を放つ。くらった相手は一秒スタンとダメ
 // - エア・スラッシュ　前方へ空気でできた大きな刃を放つ。高火力
 // - ダウンフォース　前方のエンティティ一体を下方向へ押し付ける。対象はダメージと2ブロック下に埋まる
-// - トルネード　竜巻を起こす。竜巻に巻き込まれた場合、動けなくなり、上空へ浮かび上がり、視界がぐるぐる回る。（リアルへの攻撃）
 
 export class TangleResistantRod extends MagicSystem<TangleResistantRodSkillNames> {
   protected override itemName: string = "Tangle Resistant Rod";
@@ -26,25 +29,97 @@ export class TangleResistantRod extends MagicSystem<TangleResistantRodSkillNames
       canCharge: true,
       minCharge: 1000
     },
-    [TangleResistantRodSkillNames.downforce]: {
-      useThirdParsonView: true,
-      canCharge: true,
-      minCharge: 500
-    },
-    [TangleResistantRodSkillNames.tornado]: {
-      useThirdParsonView: true,
-      canCharge: true,
-      minCharge: 2500
-    },
+    // [TangleResistantRodSkillNames.downforce]: {
+    //   useThirdParsonView: true,
+    //   canCharge: true,
+    //   minCharge: 500
+    // },
   };
   protected override skills: readonly TangleResistantRodSkillNames[] = [
     TangleResistantRodSkillNames.shockwave,
     TangleResistantRodSkillNames.airSlash,
-    TangleResistantRodSkillNames.downforce,
-    TangleResistantRodSkillNames.tornado
+    //TangleResistantRodSkillNames.downforce,
   ];
 
   protected override castSpell(mode: TangleResistantRodSkillNames, chargeTime: number): void {
-    
+    switch (mode) {
+      case TangleResistantRodSkillNames.shockwave: {
+        this.castFirstSpell(chargeTime);
+        break;
+      }
+      case TangleResistantRodSkillNames.airSlash: {
+        this.castSecondSpell(chargeTime);
+        break;
+      }
+    }
+  }
+
+  //衝撃波　全方位に衝撃を放つ。くらった相手は一秒スタンとダメ
+  private castFirstSpell(chargeTime: number) {
+    const pos = api.getPosition(this.playerId);
+    const dir = api.getPlayerFacingInfo(this.playerId).dir;
+
+    const normalizedVec = normalize([dir[0], 0, dir[2]]);
+    if (!normalizedVec) return;
+
+    const directions: Vec3[] = Array.from({ length: 6 }, (_, i) => {
+      const angle = i * Math.PI / 3;
+
+      const cos = Math.cos(angle);
+      const sin = Math.sin(angle);
+
+      return [
+        normalizedVec[0] * cos - normalizedVec[2] * sin,
+        0,
+        normalizedVec[0] * sin + normalizedVec[2] * cos
+      ];
+    });
+
+    const lifetime = chargeTime * 2;
+    const interval = 100;
+
+    directions.forEach(vec => {
+      //TODO ブーメランを回転させる
+      //const eulerZ = Math.atan2(vec[2], vec[0]) + 3 * Math.PI / 4;
+
+      addAttackMesh(this.playerId, {
+        meshType: "BloxdBlock",
+        blockName: "Iron Boomerang",
+        size: 1,
+        pos: getOffsetPosition(vec, pos, 1),
+        rotation: [90, 0, 0]
+      }, [2.5, 1, 2.5], [2.5, 1, 2.5], vec, interval, lifetime, {
+        onHit: (meshId, target) => {
+          try {
+            api.applyEffect(target, "Slowness", 10000, { inbuiltLevel: 2 });
+            api.attemptApplyDamage({ eId: this.playerId, hitEId: target, attemptedDmgAmt: 10, withItem: this.itemName });
+          } catch (e: any) { }
+        }
+      })
+    })
+  }
+
+  //エア・スラッシュ　前方へ空気でできた大きな刃を放つ。高火力
+  //TODO: 演出を仕上げたい
+  private castSecondSpell(chargeTime: number) {
+    const pos = api.getPosition(this.playerId);
+    const dir = api.getPlayerFacingInfo(this.playerId).dir;
+
+    const normalizeVec = normalize(dir);
+    if (!normalizeVec) return;
+
+    addAttackMesh(this.playerId, {
+      meshType: "BloxdBlock",
+      blockName: "Diamond Boomerang",
+      pos: getOffsetPosition(normalizeVec, pos, 1),
+      rotation: [90, 0, 0],
+      size: 1,
+    }, [2.5, 1, 2.5], [2.5, 1, 2.5], normalizeVec, 100, chargeTime * 2, {
+      onHit: (_, target) => {
+        try {
+          api.attemptApplyDamage({ eId: this.playerId, hitEId: target, attemptedDmgAmt: 20, withItem: this.itemName });
+        } catch (e: any) { }
+      }
+    })
   }
 }
