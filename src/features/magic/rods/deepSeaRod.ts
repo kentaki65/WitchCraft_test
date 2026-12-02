@@ -1,10 +1,57 @@
+import type { FontAwesomes, InGameIconName } from "../../../core/types";
+import { createInterval } from "../../../utils/loop";
 import { MagicSystem, type PassiveConstructor, type RodSettings } from "../magicSystem";
+import { PassiveEffect } from "../PassiveEffect";
 
 export enum DeepSeaRodSkillNames {
   waterBall = "水球",
   waterManipulation = "水流操作",
   compressedWaterBomb = "圧縮水爆弾",
   nuclearFusion = "核融合"
+}
+
+class waterAffinity extends PassiveEffect {
+  protected override passiveName: string = "水親和性";
+  protected override icon: FontAwesomes | InGameIconName = "Jump Boost";
+  
+  override onActivate(): void {}
+
+  public override tick = createInterval(20, () => {
+    const pos = api.getPosition(this.playerId);
+    const isWater = api.getBlock(pos) === "Water";
+
+    const effects = ["Speed", "Damage", "Damage Reduction"];
+    if (!isWater) {
+      effects.forEach(name => api.removeEffect(this.playerId, name));
+      return;
+    };
+
+    effects.forEach(name => {
+      api.applyEffect(this.playerId, name, 1000, { inbuiltLevel: 2});
+    })
+  })
+}
+
+class unlimitedMoisture extends PassiveEffect {
+  protected override passiveName: string = "無制限の潤い";
+  protected override icon: FontAwesomes | InGameIconName = "Hydrated";
+
+  private id: string | undefined;
+
+  override onActivate(): void {
+    this.survival.thirst.addModifier({
+      isWaterDecreasing: false
+    })
+  }
+
+  protected override onDeactivate(): void {
+    super.onDeactivate();
+
+    if(this.id !== undefined){
+      this.survival.thirst.removeModifier(this.id);
+      this.id = undefined;
+    }
+  }
 }
 
 // ### 深海の主の杖
@@ -41,8 +88,8 @@ export class DeepSeaRod extends MagicSystem<DeepSeaRodSkillNames> {
       canCharge: true,
       minCharge: 2500
     }
-  }; 
-  
+  };
+
   protected override skills: readonly DeepSeaRodSkillNames[] = [
     DeepSeaRodSkillNames.waterBall,
     DeepSeaRodSkillNames.waterManipulation,
@@ -51,10 +98,11 @@ export class DeepSeaRod extends MagicSystem<DeepSeaRodSkillNames> {
   ];
 
   protected override passiveClasses: readonly PassiveConstructor[] = [
-
+    waterAffinity,
+    unlimitedMoisture
   ];
 
   protected override castSpell(mode: DeepSeaRodSkillNames, chargeTime: number): void {
-    
+
   }
 }

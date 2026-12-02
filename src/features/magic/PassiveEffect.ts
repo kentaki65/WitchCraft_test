@@ -1,10 +1,11 @@
-import type { PlayerId } from "@bloxd";
+import type * as Types from "@bloxd";
 import type {
   GameEventMap,
   PlayerListener
 } from "../../core/helpers/eventListener";
 import type { ISurvivalAccessor } from "../health/SurvivalManager";
 import type { CooldownManager } from "../../core/managers/CoolTimeManager";
+import type { FontAwesomes, InGameIconName } from "../../core/types";
 
 type Subscription = {
   unsubscribe: () => void;
@@ -12,9 +13,12 @@ type Subscription = {
 
 export abstract class PassiveEffect {
   private readonly listener: PlayerListener;
-  protected readonly playerId: PlayerId; 
+  protected readonly playerId: Types.PlayerId; 
   protected readonly survival: ISurvivalAccessor;
   protected readonly cooldownManager: CooldownManager;
+
+  protected abstract readonly passiveName: string;
+  protected abstract readonly icon: FontAwesomes | InGameIconName;
 
   private readonly subscriptions: Subscription[] = [];
   private active = false;
@@ -23,7 +27,7 @@ export abstract class PassiveEffect {
     listener: PlayerListener,
     survival: ISurvivalAccessor,
     cooldownManager: CooldownManager,
-    playerId: PlayerId
+    playerId: Types.PlayerId
   ) {
     this.playerId = playerId;
     this.survival = survival;
@@ -52,7 +56,9 @@ export abstract class PassiveEffect {
     this.onDeactivate();
   }
 
-  public tick(): void { }
+  public tick(): void { 
+    api.applyEffect(this.playerId, this.passiveName, 1000, { icon: this.icon })
+  }
 
   protected subscribe<K extends keyof GameEventMap>(
     type: K,
