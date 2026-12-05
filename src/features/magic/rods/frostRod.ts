@@ -1,7 +1,7 @@
 import type * as Types from "@bloxd";
 import { setTimeout, setInterval, clearInterval } from "@plugins/helpers";
 import { createInterval } from "../../../utils/loop";
-import { divideVec, getOffsetPosition, normalize, subtractVec } from "../../../utils/math";
+import { divideVec, getOffsetPosition, normalize, spreadVector3D, subtractVec } from "../../../utils/math";
 import { MagicSystem, type RodSettings } from "../magicSystem";
 import { MobListener } from "../../../core/helpers/eventListener";
 import type { Vec2, Vec3 } from "../../../core/types";
@@ -35,7 +35,7 @@ export class FrostRod extends MagicSystem<FrostRodSkillNames> {
     [FrostRodSkillNames.iceSwordBlizzard]: {
       useThirdParsonView: false,
       canCharge: true,
-      minCharge: 1000
+      minCharge: 100
     },
     [FrostRodSkillNames.iceRoad]: {
       useThirdParsonView: true,
@@ -151,75 +151,171 @@ export class FrostRod extends MagicSystem<FrostRodSkillNames> {
   }
 
   private castSecondSpell() {
-    const { dir, camPos } = api.getPlayerFacingInfo(this.playerId);
+    //火炎球　相手に火の玉を飛ばす。5連発で少し拡散あり。当たった場合ダメとやけど（あるのか？まあ効果は毒と同じやね）を与える
+    const [x, y, z] = api.getPosition(this.playerId);
+    const dir = normalize(api.getPlayerFacingInfo(this.playerId).dir);
+    if (!dir) return;
 
-    const normalizedDir = normalize(dir);
-    if (!normalizedDir) return;
+    //TODO レベルに応じてダメージ倍率/拡散度合いを変える
+    const multipleDamage = 5;
+    const fireballAmount = 5;
+    const spreadAngle = 15 * (Math.PI / 180);
 
-    const id = api.attemptCreateMeshEntity("BloxdBlock", {
-      blockName: "Diamond Spear",
-      size: 0.5
-    });
-    if (!id) return;
+    const maxDistance = 30;
+    const maxDetectionRadius = maxDistance * Math.tan(spreadAngle);
+    const mobs = this.getMobsInSight([x, y, z], dir, 30, maxDetectionRadius);
 
-    //TODO 槍の向きを視線方向と合わせる
-    //api.setEntityRotation(id, 0, 0, 0);
-    
-    const targetPos = getOffsetPosition(normalizedDir, camPos, 100);
-    const points = divideVec(camPos, targetPos, 20);
-    if (!points) return;
+    for (const mob of mobs) {
+      const mobListener = new MobListener(mob);
+      mobListener.addEventListener("mobWasDamagedByPlayer", (e) => {
+        const { mobId } = e;
+        if (!api.checkValid(mobId)) return;
 
-    api.playSound(this.playerId, "bow", 1, 1);
+        api.applyEffect(mob, "Frozen", 5000, {
+          inbuiltLevel: 5
+        });
 
-    let count = 0;
-    let velocityY = 0;
-    let prevPos: Vec3 | undefined;
+        const mobPos = api.getPosition(mobId);
+        api.playParticleEffect({
+          dir1: [-1, -1, -1],
+          dir2: [1, 1, 1],
+          pos1: mobPos,
+          pos2: [mobPos[0], mobPos[1], mobPos[2]],
+          texture: "generic_2",
+          minLifeTime: 0.2,
+          maxLifeTime: 0.5,
+          minEmitPower: 1.5,
+          maxEmitPower: 8,
+          minSize: 0.6,
+          maxSize: 0.8,
+          manualEmitCount: 25,
+          gravity: [0, -25, 0],
+          colorGradients: [
+            {
+              timeFraction: 0,
+              minColor: [255, 255, 255, 1],
+              maxColor: [227, 227, 227, 1],
+            },
+            {
+              timeFraction: 0.4,
+              minColor: [196, 48, 40, 1],
+              maxColor: [155, 36, 33, 1],
+            },
+            {
+              timeFraction: 1,
+              minColor: [196, 48, 40, 1],
+              maxColor: [155, 36, 33, 1],
+            },
+          ],
+          velocityGradients: [
+            {
+              timeFraction: 0,
+              factor: 2,
+              factor2: 2,
+            },
+            {
+              timeFraction: 1,
+              factor: 0.5,
+              factor2: 0.5,
+            },
+          ],
+          blendMode: 1,
+          hideDist: 120,
+        });
+      }, { once: true });
+    }
 
-    const gravity = 0.08;
-
+    let i = 0;
     const intervalId = setInterval(() => {
-      if (points.length <= count) {
-        api.deleteEntity(id);
+      const spreadDir = spreadVector3D(dir, spreadAngle);
+
+      api.attemptCreateThrowable(
+        this.playerId,
+        "Iceball",
+        [x, y + 1.5, z],
+        spreadDir,
+        1,
+        multipleDamage
+      );
+
+      i++;
+
+      if (i >= fireballAmount) {
         clearInterval(intervalId);
-        return;
       }
-
-      const basePos = points[count];
-      if (!basePos) return;
-
-      velocityY -= gravity;
-
-      const pos: Vec3 = [
-        basePos[0],
-        basePos[1] + velocityY * count,
-        basePos[2]
-      ];
-
-      api.setPosition(id, pos);
-
-      if (prevPos) {
-        const nearMobs = api.getEntitiesInRect(pos.map(val => val - 2), pos.map(val => val + 2));
-        for (const mob of nearMobs) {
-          const mobType = api.getEntityType(mob);
-          if (mobType === "Mesh") continue;
-
-          api.attemptApplyDamage({
-            eId: this.playerId,
-            hitEId: mob,
-            attemptedDmgAmt: 40,
-            withItem: this.itemName
-          });
-
-          api.deleteEntity(id);
-          clearInterval(intervalId);
-          return;
-        }
-      }
-
-      prevPos = pos;
-      count++;
-    }, 100, this.playerId);
+    }, 100);
   }
+
+  // private castSecondSpell() {
+  //   const { dir, camPos } = api.getPlayerFacingInfo(this.playerId);
+
+  //   const normalizedDir = normalize(dir);
+  //   if (!normalizedDir) return;
+
+  //   const id = api.attemptCreateMeshEntity("BloxdBlock", {
+  //     blockName: "Diamond Spear",
+  //     size: 0.5
+  //   });
+  //   if (!id) return;
+
+  //   //TODO 槍の向きを視線方向と合わせる
+  //   //api.setEntityRotation(id, 0, 0, 0);
+
+  //   const targetPos = getOffsetPosition(normalizedDir, camPos, 100);
+  //   const points = divideVec(camPos, targetPos, 20);
+  //   if (!points) return;
+
+  //   api.playSound(this.playerId, "bow", 1, 1);
+
+  //   let count = 0;
+  //   let velocityY = 0;
+  //   let prevPos: Vec3 | undefined;
+
+  //   const gravity = 0.08;
+
+  //   const intervalId = setInterval(() => {
+  //     if (points.length <= count) {
+  //       api.deleteEntity(id);
+  //       clearInterval(intervalId);
+  //       return;
+  //     }
+
+  //     const basePos = points[count];
+  //     if (!basePos) return;
+
+  //     velocityY -= gravity;
+
+  //     const pos: Vec3 = [
+  //       basePos[0],
+  //       basePos[1] + velocityY * count,
+  //       basePos[2]
+  //     ];
+
+  //     api.setPosition(id, pos);
+
+  //     if (prevPos) {
+  //       const nearMobs = api.getEntitiesInRect(pos.map(val => val - 2), pos.map(val => val + 2));
+  //       for (const mob of nearMobs) {
+  //         const mobType = api.getEntityType(mob);
+  //         if (mobType === "Mesh") continue;
+
+  //         api.attemptApplyDamage({
+  //           eId: this.playerId,
+  //           hitEId: mob,
+  //           attemptedDmgAmt: 40,
+  //           withItem: this.itemName
+  //         });
+
+  //         api.deleteEntity(id);
+  //         clearInterval(intervalId);
+  //         return;
+  //       }
+  //     }
+
+  //     prevPos = pos;
+  //     count++;
+  //   }, 100, this.playerId);
+  // }
 
   private frozenMobs = new Set<Types.MobId>();
   private onIceAquariumCharging = createInterval(10, () => {
