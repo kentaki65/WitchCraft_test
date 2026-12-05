@@ -21,5 +21,5 @@ export interface IMagicSystem {
   onPlayerPressedButton(buttonId: string): void;
 
   getNextSpellName(): string;
-  onMagicUpdated(nextMagicName: string | undefined): void;
+  onMagicUpdated(): void;
 }
