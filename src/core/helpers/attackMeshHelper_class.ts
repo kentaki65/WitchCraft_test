@@ -49,7 +49,7 @@ export class AttackMesh {
 
             // set pos, rotation
             api.setPosition(this.mesh, pos);
-            if(rotation) api.setEntityRotation(this.mesh, rotation);
+            if(rotation) api.setEntityRotation(this.mesh, ...rotation);
 
             // register loop, delete
             this.moveIntervalId = setInterval(this.loop,interval);
