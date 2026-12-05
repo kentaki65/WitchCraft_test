@@ -75,25 +75,34 @@ export class TangleResistantRod extends MagicSystem<TangleResistantRodSkillNames
       ];
     });
 
-    const lifetime = chargeTime * 2;
+    const lifeTime = chargeTime * 2;
     const interval = 100;
 
     directions.forEach(vec => {
       //TODO ブーメランを回転させる
       //const eulerZ = Math.atan2(vec[2], vec[0]) + 3 * Math.PI / 4;
 
-      addAttackMesh(this.playerId, {
-        meshType: "BloxdBlock",
-        blockName: "Iron Boomerang",
-        size: 1,
-        pos: getOffsetPosition(vec, pos, 1),
-        rotation: [90, 0, 0]
-      }, [2.5, 1, 2.5], [2.5, 1, 2.5], vec, interval, lifetime, {
-        onHit: (meshId, target) => {
-          try {
-            api.applyEffect(target, "Slowness", 10000, { inbuiltLevel: 2 });
-            api.attemptApplyDamage({ eId: this.playerId, hitEId: target, attemptedDmgAmt: 10, withItem: this.itemName });
-          } catch (e: any) { }
+      addAttackMesh<"BloxdBlock">({
+        initiator: this.playerId,
+        meshOpts: {
+          meshType: "BloxdBlock",
+          blockName: "Iron Boomerang",
+          size: 1,
+          pos: getOffsetPosition(vec, pos, 1),
+          rotation: [90, 0, 0]
+        },
+        minOffset: [2.5, 1, 2.5],
+        maxOffset: [2.5, 1, 2.5],
+        velocity: vec,
+        interval, lifeTime,
+        events: {
+          onHit: (meshId, target, deleteMyself) => {
+            try {
+              api.applyEffect(target, "Slowness", 10000, { inbuiltLevel: 2 });
+              api.attemptApplyDamage({ eId: this.playerId, hitEId: target, attemptedDmgAmt: 10, withItem: this.itemName });
+              deleteMyself();
+            } catch (e: any) { }
+          }
         }
       })
     })
@@ -108,17 +117,27 @@ export class TangleResistantRod extends MagicSystem<TangleResistantRodSkillNames
     const normalizeVec = normalize(dir);
     if (!normalizeVec) return;
 
-    addAttackMesh(this.playerId, {
-      meshType: "BloxdBlock",
-      blockName: "Diamond Boomerang",
-      pos: getOffsetPosition(normalizeVec, pos, 1),
-      rotation: [90, 0, 0],
-      size: 1,
-    }, [2.5, 1, 2.5], [2.5, 1, 2.5], normalizeVec, 100, chargeTime * 2, {
-      onHit: (_, target) => {
-        try {
-          api.attemptApplyDamage({ eId: this.playerId, hitEId: target, attemptedDmgAmt: 20, withItem: this.itemName });
-        } catch (e: any) { }
+    addAttackMesh({
+      initiator: this.playerId,
+      meshOpts: {
+        meshType: "BloxdBlock",
+        blockName: "Diamond Boomerang",
+        pos: getOffsetPosition(normalizeVec, pos, 1),
+        rotation: [90, 0, 0],
+        size: 1,
+      },
+      minOffset: [2.5, 1, 2.5],
+      maxOffset: [2.5, 1, 2.5],
+      velocity: normalizeVec, 
+      interval: 100,
+      lifeTime: chargeTime * 2,
+      events: {
+        onHit: (_, target, deleteMyself) => {
+          try {
+            api.attemptApplyDamage({ eId: this.playerId, hitEId: target, attemptedDmgAmt: 20, withItem: this.itemName });
+            deleteMyself();
+          } catch (e: any) { }
+        }        
       }
     })
   }
