@@ -37,9 +37,9 @@ export class AttackMesh {
         public maxOffset: Vec3,
         pos: Pos,
         public velocity: Vec3,
-        rotation: [number, number, number], //use radian
-        interval: number,
-        lifeTime: number,
+        rotation?: [number, number, number], //use radian
+        lifeTime: number =2000,
+        interval: number =100,
     ) {
         // create
         const mesh = api.attemptCreateMeshEntity(meshOpts.meshType, meshOpts, meshOpts.name, meshOpts.physicsOptions, meshOpts.initiatorId);
@@ -52,8 +52,8 @@ export class AttackMesh {
             if(rotation) api.setEntityRotation(this.mesh, ...rotation);
 
             // register loop, delete
-            this.moveIntervalId = setInterval(this.loop,interval);
-            this.deleteTimeout = setTimeout(this.delete,lifeTime);
+            this.moveIntervalId = setInterval(()=>{this.loop()},interval);
+            this.deleteTimeout = setTimeout(()=>{this.delete()},lifeTime);
         }else {
             api.log(`Failed to create attack mesh`);
         }
