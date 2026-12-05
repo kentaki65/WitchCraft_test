@@ -270,7 +270,7 @@ export class MagicManager {
     }
 
     const nextMagicName = this.magicSystem?.getNextSpellName();
-    this.magicSystem?.onMagicUpdated(nextMagicName);
+    this.magicSystem?.onMagicUpdated();
     
     this.handleRegisterKeys();
     magic.initializePassives();

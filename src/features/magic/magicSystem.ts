@@ -131,6 +131,8 @@ export abstract class MagicSystem<
       "description",
       `Change spell ${currentName}`
     );
+
+    this.onMagicUpdated();
   }
 
   calcPoint(chargeTime: number): number {
@@ -523,7 +525,7 @@ export abstract class MagicSystem<
     this.cooldown = api.now();
   }
 
-  onMagicUpdated(nextMagicName: string): void { };
+  onMagicUpdated(): void { };
 
   onPlayerPressedButton(buttonId: string): void {
     if (buttonId === magicButtonKeyIds.switchMagic) this.switchMode();

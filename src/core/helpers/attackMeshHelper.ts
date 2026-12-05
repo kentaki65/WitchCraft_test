@@ -1,4 +1,4 @@
-import { setInterval, setTimeout, clearInterval } from "@plugins/helpers";
+import { setInterval, setTimeout, clearInterval, type IntervalId } from "@plugins/helpers";
 import type {
     MeshEntityOpts,
     MeshEntityType,
@@ -7,9 +7,10 @@ import type {
     //PlayerAttemptDamageOtherPlayerOpts,
 } from "@bloxd";
 import type { Vec3 } from "../types";
+import { multiplyVec } from "../../utils/math";
 
 //const degToRad = (deg: number) => deg * (Math.PI / 180);
-const calcPos = (pos1: Vec3, pos2: Vec3, minus?: boolean,): Vec3 => {
+const calcPos = (pos1: Vec3, pos2: Vec3, minus?: boolean): Vec3 => {
     const sign = minus ? -1 : 1;
     return [
         pos1[0] + pos2[0] * sign,
@@ -27,25 +28,61 @@ type OtherMeshOpts = {
     initiatorId?: EntityId,
 };
 
-export function addAttackMesh(
-    initiator: PlayerId,
-    meshOpts: MeshEntityOpts[MeshEntityType] & OtherMeshOpts,
-    minOffset: Vec3,
-    maxOffset: Vec3,
-    velocity: Vec3,
-    interval: number,
-    lifeTime: number,
-    //damageOpts?: Partial<PlayerAttemptDamageOtherPlayerOpts>,
-    events?: {
-        onCreateMesh?: (meshId: EntityId, initiator: PlayerId) => void,
-        onHit?: (meshId: EntityId, target: LifeformId, initiator: PlayerId) => void,
-        onMove?: (meshId: EntityId, initiator: PlayerId) => void,
-        onDelete?: (meshId: EntityId, initiator: PlayerId) => void,
-    }
+export interface AddAttackMeshOptions<T extends MeshEntityType> {
+    initiator: PlayerId;
+    meshOpts: MeshEntityOpts[T] & OtherMeshOpts;
+
+    step?: number;
+    minOffset?: Vec3;
+    maxOffset?: Vec3;
+    velocity: Vec3;
+
+    interval: number;
+    lifeTime: number;
+
+    events?: Partial<{
+        onCreateMesh: (
+            meshId: EntityId,
+            deleteMyself: () => void
+        ) => void;
+
+        onHit: (
+            meshId: EntityId,
+            target: LifeformId,
+            deleteMyself: () => void
+        ) => void;
+
+        onMove: (
+            meshId: EntityId,
+            deleteMyself: () => void
+        ) => void;
+
+        onDelete: (
+            meshId: EntityId,
+        ) => void;
+    }>;
+}
+
+export function addAttackMesh<T extends MeshEntityType>(
+    options: AddAttackMeshOptions<T>
 ) {
+    const { meshOpts, step, minOffset = [0, 0, 0], maxOffset = [0, 0, 0], velocity, interval, lifeTime, events } = options;
+
     const meshId = api.attemptCreateMeshEntity(meshOpts.meshType, meshOpts, meshOpts.name, meshOpts.physicsOptions, meshOpts.initiatorId);
     if (meshId) {
-        events?.onCreateMesh?.(meshId, initiator);
+        let deleted = false;
+        let intervalId: IntervalId;
+
+        const deleteMyself = () => {
+            if (deleted) return;
+            deleted = true;
+
+            clearInterval(intervalId);
+            api.deleteMeshEntity(meshId);
+            events?.onDelete?.(meshId);
+        };
+
+        events?.onCreateMesh?.(meshId, deleteMyself);
 
         // setup
         api.setPosition(meshId, meshOpts.pos);
@@ -60,21 +97,34 @@ export function addAttackMesh(
         };
 
         // move + damage
-        const intervalId = setInterval(() => {
+        intervalId = setInterval(() => {
             const pos = api.getPosition(meshId);
-            api.setPosition(meshId, calcPos(pos, velocity));
-            events?.onMove?.(meshId, initiator);
+            let moveVelocity = velocity;
+
+            if (step !== undefined) {
+                const distance = Math.sqrt(velocity.map(n => n ** 2).reduce((a, b) => a + b));
+
+                if (distance > step && distance > 0) {
+                    const ratio = step / distance;
+                    moveVelocity = multiplyVec(velocity, ratio)
+                }
+            }
+
+            const nextPos = calcPos(pos, moveVelocity);
+
+            api.setPosition(meshId, nextPos);
+            events?.onMove?.(meshId, deleteMyself);
 
             const range: [Vec3, Vec3] = [
-                calcPos(pos, minOffset, true),
-                calcPos(pos, maxOffset),
+                calcPos(nextPos, minOffset, true),
+                calcPos(nextPos, maxOffset),
             ]
-
+            
             const mobs = api.getEntitiesInRect(...range);
 
             mobs.forEach(eId => {
                 if (meshId !== eId) {
-                    events?.onHit?.(meshId, eId, initiator);
+                    events?.onHit?.(meshId, eId, deleteMyself);
                     // try {
                     //     const defaultDmgOpts = {
                     //         eId: initiator,
@@ -93,8 +143,10 @@ export function addAttackMesh(
         // delete
         setTimeout(() => {
             clearInterval(intervalId);
-            api.deleteMeshEntity(meshId);
-            events?.onDelete?.(meshId, initiator);
+            if (!deleted) {
+                api.deleteMeshEntity(meshId);
+                events?.onDelete?.(meshId);
+            }
         }, lifeTime);
 
     } else {

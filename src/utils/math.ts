@@ -184,6 +184,18 @@ export function spreadVector3D(vec: NormalizedVec3, maxConeAngleRad: number): Ve
   ];
 }
 
+export const addVec = (a: Vec3, b: Vec3): Vec3 => [
+  a[0] + b[0],
+  a[1] + b[1],
+  a[2] + b[2]
+];
+
+export const multiplyVec = (vec: Vec3, multiplier: number): Vec3 => [
+  vec[0] * multiplier,
+  vec[1] * multiplier,
+  vec[2] * multiplier
+];
+
 export function dot(a: number[], b: number[]): number {
   return a.reduce((sum, value, index) => sum + value * (b[index] ?? 0), 0);
 }
