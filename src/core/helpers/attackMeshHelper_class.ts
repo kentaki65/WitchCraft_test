@@ -20,8 +20,6 @@ const calcPos = (pos1: Vec3, pos2: Vec3, minus?: boolean,): Vec3 => {
 
 type OtherMeshOpts = {
     meshType: MeshEntityType,
-    pos: Vec3,
-    rotation?: [number, number, number], //use radian
     name?: string,
     physicsOptions?: MeshEntityPhysicsOpts,
     initiatorId?: EntityId,
@@ -37,7 +35,9 @@ export class AttackMesh {
         meshOpts: MeshEntityOpts[MeshEntityType] & OtherMeshOpts,
         public minOffset: Vec3,
         public maxOffset: Vec3,
+        pos: Pos,
         public velocity: Vec3,
+        rotation: [number, number, number], //use radian
         interval: number,
         lifeTime: number,
     ) {
@@ -48,8 +48,8 @@ export class AttackMesh {
             this.mesh = mesh;
 
             // set pos, rotation
-            api.setPosition(this.mesh, meshOpts.pos);
-            if(meshOpts.rotation) api.setEntityRotation(this.mesh, ...meshOpts.rotation);
+            api.setPosition(this.mesh, pos);
+            if(meshOpts.rotation) api.setEntityRotation(this.mesh, rotation);
 
             // register loop, delete
             this.moveIntervalId = setInterval(this.loop,interval);
