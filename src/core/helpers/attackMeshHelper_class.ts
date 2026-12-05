@@ -61,9 +61,8 @@ export class AttackMesh {
 
     delete() {
         clearInterval(this.moveIntervalId);
-        clearInterval(this.deleteTimeout);
+        clearTimeout(this.deleteTimeout);
         api.deleteMeshEntity(this.mesh);
-
         this.onDeleted(this);
     }
 
